@@ -728,6 +728,48 @@ end";
 		}
 	}
 
+	[TestCase("abc", "abc  ")]
+	[TestCase("", "     ")]
+	[TestCase("žluťá", "žluťá")]
+	[TestCase("€uro", "€uro ")]
+	[TestCase("😊", "😊    ")]
+	[TestCase("a😊b", "a😊b  ")]
+	[TestCase("😊😊😊😊😊", "😊😊😊😊😊")]
+	[TestCase("abcd😊", "abcd😊")]
+	public async Task Utf8CharIsPaddedToCharacterCountTest(string value, string expected)
+	{
+		await using (var cmd = Connection.CreateCommand())
+		{
+			cmd.CommandText = "select cast(@value as char(5) character set utf8) from rdb$database";
+			cmd.Parameters.Add("value", value);
+			await using (var reader = await cmd.ExecuteReaderAsync())
+			{
+				await reader.ReadAsync();
+				Assert.AreEqual(expected, reader.GetString(0));
+			}
+			using (var reader = cmd.ExecuteReader())
+			{
+				reader.Read();
+				Assert.AreEqual(expected, reader.GetString(0));
+			}
+		}
+	}
+
+	[TestCase("char", "abcdef")]
+	[TestCase("char", "😊😊😊😊😊!")]
+	[TestCase("varchar", "abcdef")]
+	[TestCase("varchar", "😊😊😊😊😊!")]
+	public async Task Utf8ParameterOverCharacterCountThrowsTest(string type, string value)
+	{
+		await using (var cmd = Connection.CreateCommand())
+		{
+			cmd.CommandText = $"select cast(@value as {type}(5) character set utf8) from rdb$database";
+			cmd.Parameters.Add("value", value);
+			Assert.ThrowsAsync<FbException>(() => cmd.ExecuteScalarAsync());
+			Assert.Throws<FbException>(() => cmd.ExecuteScalar());
+		}
+	}
+
 	[Test]
 	public async Task ExecuteNonQueryReturnsMinusOneOnNonInsertUpdateDeleteTest()
 	{
