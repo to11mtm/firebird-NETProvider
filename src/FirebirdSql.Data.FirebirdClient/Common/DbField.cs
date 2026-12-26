@@ -16,7 +16,6 @@
 //$Authors = Carlos Guzman Alvarez, Jiri Cincura (jiri@cincura.net)
 
 using System;
-using System.Linq;
 using System.Numerics;
 using FirebirdSql.Data.Types;
 
@@ -325,12 +324,13 @@ internal sealed class DbField
 						else
 						{
 							var s = Charset.GetString(buffer, 0, buffer.Length);
-
-							var runes = s.EnumerateRunesToChars().ToList();
-							if ((Length % Charset.BytesPerCharacter) == 0 &&
-								runes.Count > CharCount)
+							if ((Length % Charset.BytesPerCharacter) == 0)
 							{
-								s = new string([.. runes.Take(CharCount).SelectMany(x => x)]);
+								var truncated = s.TruncateStringToRuneCount(CharCount);
+								if (truncated.Length != s.Length)
+								{
+									s = new string(truncated);
+								}
 							}
 
 							DbValue.SetValue(s);
